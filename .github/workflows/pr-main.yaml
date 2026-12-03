@@ -21,7 +21,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Create env variables
         run: ./.github/scripts/env_variables.sh
@@ -29,8 +29,16 @@ jobs:
       - name: Update chart dependencies
         run: scripts/update-helm-deps.sh
 
+      # Helm 4 verifies plugins by default and can't verify git sources, so install the signed
+      # release archive and verify its .prov signature against the helm-unittest public key.
       - name: Install helm-unittest
-        run: helm plugin install https://github.com/helm-unittest/helm-unittest --version "${HELM_UNITTEST_VERSION}"
+        run: |
+          version="${HELM_UNITTEST_VERSION#v}"
+          curl -fsSL "https://raw.githubusercontent.com/helm-unittest/helm-unittest/${HELM_UNITTEST_VERSION}/public-key.asc" \
+            | gpg --dearmor > "${RUNNER_TEMP}/helm-unittest-keyring.gpg"
+          helm plugin install \
+            "https://github.com/helm-unittest/helm-unittest/releases/download/${HELM_UNITTEST_VERSION}/unittest-${version}.tgz" \
+            --keyring "${RUNNER_TEMP}/helm-unittest-keyring.gpg"
 
       - name: Run helm-unittest
         run: helm unittest --with-subchart=false charts/cass-operator
@@ -40,13 +48,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Create env variables
         run: ./.github/scripts/env_variables.sh
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.x"
 
@@ -54,7 +62,7 @@ jobs:
         run: python -m pip install --upgrade pip yamale yamllint
 
       - name: Set up chart-testing
-        uses: helm/chart-testing-action@v2.8.0
+        uses: helm/chart-testing-action@v2.9.0
         with:
           version: ${{ env.CT_VERSION }}
 
@@ -69,13 +77,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Create env variables
         run: ./.github/scripts/env_variables.sh
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.x"
 
@@ -83,10 +91,10 @@ jobs:
         run: python -m pip install --upgrade pip yamale yamllint
 
       - name: Create Kind cluster
-        uses: helm/kind-action@v1.13.0
+        uses: helm/kind-action@v1.15.2
 
       - name: Set up chart-testing
-        uses: helm/chart-testing-action@v2.8.0
+        uses: helm/chart-testing-action@v2.9.0
         with:
           version: ${{ env.CT_VERSION }}
 
